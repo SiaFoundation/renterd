@@ -55,7 +55,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: SiaFoundation/workflows/.github/workflows/go-build.yml@95130e8c532eb275d3e359b4c4ae97083ae96c8f # master
+    uses: SiaFoundation/workflows/.github/workflows/go-build.yml@9e13e8078701c7c8cbfe20f2029275b5f447917e # master
     secrets: inherit
     with:
       linux-build-args: -tags='timetzdata netgo' -trimpath -a -ldflags '-s -w -linkmode external -extldflags "-static"'
@@ -71,7 +71,7 @@ jobs:
       - build
     permissions:
       contents: read
-    uses: SiaFoundation/workflows/.github/workflows/linux-dispatch.yml@95130e8c532eb275d3e359b4c4ae97083ae96c8f # master
+    uses: SiaFoundation/workflows/.github/workflows/linux-dispatch.yml@9e13e8078701c7c8cbfe20f2029275b5f447917e # master
     secrets: inherit
     with:
       project: renterd
@@ -85,7 +85,7 @@ jobs:
       - build
     permissions:
       contents: read
-    uses: SiaFoundation/workflows/.github/workflows/homebrew-dispatch.yml@95130e8c532eb275d3e359b4c4ae97083ae96c8f # master
+    uses: SiaFoundation/workflows/.github/workflows/homebrew-dispatch.yml@9e13e8078701c7c8cbfe20f2029275b5f447917e # master
     secrets: inherit
     with:
       project: renterd
