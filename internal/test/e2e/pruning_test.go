@@ -277,8 +277,8 @@ func TestSectorPruning(t *testing.T) {
 	// update the host settings so it's gouging
 	host := hosts[0]
 	settings := host.settings.RHP4Settings()
-	settings.Prices.IngressPrice = types.Siacoins(1)
-	settings.Prices.EgressPrice = types.Siacoins(1)
+	settings.Prices.IngressPrice = types.Siacoins(1).Div64(1e6) // 1 SC/MB
+	settings.Prices.EgressPrice = types.Siacoins(1).Div64(1e6)
 	host.UpdateSettings(settings)
 
 	// find the corresponding contract
