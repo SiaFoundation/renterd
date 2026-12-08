@@ -26,6 +26,8 @@ jobs:
     needs: analyze
     uses: SiaFoundation/workflows/.github/workflows/go-test.yml@b42741de5798fcb1881143d714a923501ec4ff89 # master
     secrets: inherit
+    with:
+      go-test-args: "-race;-timeout=20m;-tags=testing netgo"
 
   test-mysql: # Run all tests against MySQL
     needs: analyze
