@@ -104,7 +104,11 @@ func TestGouging(t *testing.T) {
 		h.UpdateSettings(settings)
 
 		// scan the host
-		tt.OKAll(cluster.Bus.ScanHost(context.Background(), h.PublicKey(), time.Second))
+		resp, err := cluster.Bus.ScanHost(context.Background(), h.PublicKey(), 10*time.Second)
+		tt.OK(err)
+		if resp.ScanError != "" {
+			t.Fatal("scan failed:", resp.ScanError)
+		}
 	}
 	time.Sleep(testWorkerCfg().CacheExpiry) // wait for cache to refresh
 
