@@ -1765,7 +1765,8 @@ func RenewedContract(ctx context.Context, tx sql.Tx, renewedFrom types.FileContr
 }
 
 func ResetChainState(ctx context.Context, tx sql.Tx) error {
-	if _, err := tx.Exec(ctx, "DELETE FROM consensus_infos"); err != nil {
+	// reset rather than delete to avoid racing concurrent inserts in Tip
+	if _, err := tx.Exec(ctx, "UPDATE consensus_infos SET height = 0, block_id = ?", Hash256{}); err != nil {
 		return err
 	} else if _, err := tx.Exec(ctx, "DELETE FROM wallet_events"); err != nil {
 		return err

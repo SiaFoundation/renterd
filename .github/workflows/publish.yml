@@ -20,6 +20,7 @@ jobs:
     uses: SiaFoundation/workflows/.github/workflows/go-test.yml@95130e8c532eb275d3e359b4c4ae97083ae96c8f # master
     with:
       go-version: "1.27"
+      go-test-args: "-race;-timeout=20m;-tags=testing netgo"
   tag:
     name: Tag Release
     needs:
