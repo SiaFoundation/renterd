@@ -1,3 +1,11 @@
+## 2.9.7 (2026-12-10)
+
+### Fixes
+
+- Fix duplicate consensus info insert after chain state reset on MySQL.
+- Update core from v0.21.9 to v0.22.0.
+- Update coreutils from v0.25.4 to v0.25.5.
+
 ## 2.9.6 (2026-10-30)
 
 ### Fixes
