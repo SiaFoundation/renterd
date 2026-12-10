@@ -19,7 +19,7 @@ jobs:
   prepare-release:
     # skip stable release merges; beta merges fall through so the stable release PR is regenerated
     if: "!contains(github.event.head_commit.message, 'chore: prepare release') || contains(github.event.head_commit.message, '-beta.')"
-    runs-on: tenki-standard-medium-4c-8g
+    runs-on: luxor-ubuntu-medium-4c-8g
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
