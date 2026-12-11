@@ -78,8 +78,8 @@ var (
 )
 
 func writeResponse(w http.ResponseWriter, err signature.APIError) {
+	w.Header().Set("Content-Type", "application/xml")
 	w.WriteHeader(err.HTTPStatusCode)
-	w.Header().Add("Content-Type", "application/xml")
 	_, _ = w.Write(signature.EncodeAPIErrorToResponse(err))
 }
 
