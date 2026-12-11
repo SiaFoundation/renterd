@@ -327,7 +327,7 @@ func (s *s3) DeleteObject(ctx context.Context, bucketName, key string) (gofakes3
 	err := s.b.DeleteObject(ctx, bucketName, key)
 	if utils.IsErr(err, api.ErrBucketNotFound) {
 		return gofakes3.ObjectDeleteResult{}, gofakes3.BucketNotFound(bucketName)
-	} else if utils.IsErr(err, api.ErrObjectNotFound) {
+	} else if err != nil && !utils.IsErr(err, api.ErrObjectNotFound) {
 		return gofakes3.ObjectDeleteResult{}, gofakes3.ErrorMessage(gofakes3.ErrInternal, err.Error())
 	}
 
