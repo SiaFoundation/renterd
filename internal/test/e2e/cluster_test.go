@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -395,8 +396,19 @@ func TestObjectsBucket(t *testing.T) {
 
 	// assert delete object takes into account the bucket
 	err := w.DeleteObject(context.Background(), bucket+"notthesame", t.Name())
-	if !utils.IsErr(err, api.ErrObjectNotFound) {
-		t.Fatal("expected object not found error", err)
+	if !utils.IsErr(err, api.ErrBucketNotFound) {
+		t.Fatal("expected bucket not found error", err)
+	}
+
+	// assert the worker returns a 404 for a missing bucket
+	req, err := http.NewRequest(http.MethodDelete, fmt.Sprintf("%s/object/%s?bucket=%snotthesame", cluster.workerAddr, t.Name(), bucket), nil)
+	tt.OK(err)
+	req.SetBasicAuth("", cluster.workerPassword)
+	resp, err := http.DefaultClient.Do(req)
+	tt.OK(err)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatal("expected 404, got", resp.StatusCode)
 	}
 	tt.OK(w.DeleteObject(context.Background(), bucket, t.Name()))
 }

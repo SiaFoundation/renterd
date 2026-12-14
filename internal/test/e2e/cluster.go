@@ -95,6 +95,9 @@ type TestCluster struct {
 	tt           test.TT
 	wk           types.PrivateKey
 	wg           sync.WaitGroup
+
+	workerAddr     string
+	workerPassword string
 }
 
 type dbConfig struct {
@@ -415,6 +418,9 @@ func newTestCluster(t *testing.T, opts testClusterOptions) *TestCluster {
 		cm:           cm,
 		tt:           tt,
 		wk:           wk,
+
+		workerAddr:     workerAddr,
+		workerPassword: workerPassword,
 
 		Autopilot: autopilotClient,
 		Bus:       busClient,

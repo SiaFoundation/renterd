@@ -486,7 +486,7 @@ func (w *Worker) objectHandlerDELETE(jc jape.Context) {
 		return
 	}
 	err := w.bus.DeleteObject(jc.Request.Context(), bucket, jc.PathParam("key"))
-	if utils.IsErr(err, api.ErrObjectNotFound) {
+	if utils.IsErr(err, api.ErrObjectNotFound) || utils.IsErr(err, api.ErrBucketNotFound) {
 		jc.Error(err, http.StatusNotFound)
 		return
 	}
