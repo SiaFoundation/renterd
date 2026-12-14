@@ -36,6 +36,7 @@ import (
 	"go.sia.tech/renterd/v2/object"
 	"go.sia.tech/renterd/v2/stores/sql"
 	"go.uber.org/zap"
+	"lukechampine.com/frand"
 )
 
 const (
@@ -593,10 +594,17 @@ func (b *Bus) broadcastContract(ctx context.Context, fcid types.FileContractID) 
 	return txn.ID(), nil
 }
 
+// withPayoutSalt adds a random amount of hastings to the allowance. Hosts reject
+// a contract whose payout matches one of the renter's existing contracts.
+func withPayoutSalt(allowance types.Currency) types.Currency {
+	return allowance.Add(types.NewCurrency64(frand.Uint64n(math.MaxUint64)).Add(types.NewCurrency64(1)))
+}
+
 func (b *Bus) formContract(ctx context.Context, hk types.PublicKey, hostIP string, hostAddr, renterAddr types.Address, prices rhpv4.HostPrices, renterFunds types.Currency, collateral types.Currency, endHeight uint64) (api.ContractMetadata, error) {
 	cs := b.cm.TipState()
 	key := b.masterKey.DeriveContractKey(hk)
 	signer := ibus.NewFormContractSigner(b.w, key)
+	renterFunds = withPayoutSalt(renterFunds)
 
 	// form the contract
 	res, err := b.rhp4Client.FormContract(ctx, hk, hostIP, b.cm, signer, cs, prices, hostAddr, rhpv4.RPCFormContractParams{
@@ -658,7 +666,7 @@ func (b *Bus) refreshContract(ctx context.Context, cs consensus.State, h api.Hos
 	var res cRhp4.RPCRefreshContractResult
 	res, err = b.rhp4Client.RefreshContract(ctx, h.PublicKey, h.SiamuxAddr(), b.cm, signer, cs, settings.Prices, settings.WalletAddress, rev, rhpv4.RPCRefreshContractParams{
 		ContractID: c.ID,
-		Allowance:  additionalRenterFunds,
+		Allowance:  withPayoutSalt(additionalRenterFunds),
 		Collateral: minNewCollateral,
 	})
 	if err != nil {
@@ -706,7 +714,7 @@ func (b *Bus) renewContract(ctx context.Context, cs consensus.State, h api.Host,
 	var res cRhp4.RPCRenewContractResult
 	res, err = b.rhp4Client.RenewContract(ctx, h.PublicKey, h.SiamuxAddr(), b.cm, signer, cs, settings.Prices, settings.WalletAddress, rev, rhpv4.RPCRenewContractParams{
 		ContractID:  c.ID,
-		Allowance:   renterFunds,
+		Allowance:   withPayoutSalt(renterFunds),
 		Collateral:  hostCollateral,
 		ProofHeight: endHeight,
 	})
