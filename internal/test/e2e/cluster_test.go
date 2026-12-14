@@ -401,7 +401,7 @@ func TestObjectsBucket(t *testing.T) {
 	}
 
 	// assert the worker returns a 404 for a missing bucket
-	req, err := http.NewRequest(http.MethodDelete, fmt.Sprintf("%s/object/%s?bucket=%snotthesame", cluster.workerAddr, t.Name(), bucket), nil)
+	req, err := http.NewRequest(http.MethodDelete, fmt.Sprintf("%s/object/%s?bucket=%snotthesame", cluster.workerAddr, t.Name(), bucket), http.NoBody)
 	tt.OK(err)
 	req.SetBasicAuth("", cluster.workerPassword)
 	resp, err := http.DefaultClient.Do(req)
