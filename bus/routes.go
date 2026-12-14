@@ -1230,7 +1230,7 @@ func (b *Bus) objectHandlerDELETE(jc jape.Context) {
 		return
 	}
 	err := b.store.RemoveObject(jc.Request.Context(), bucket, jc.PathParam("key"))
-	if errors.Is(err, api.ErrObjectNotFound) {
+	if errors.Is(err, api.ErrObjectNotFound) || errors.Is(err, api.ErrBucketNotFound) {
 		jc.Error(err, http.StatusNotFound)
 		return
 	}

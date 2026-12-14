@@ -430,6 +430,9 @@ func (s *SQLStore) RemoveObject(ctx context.Context, bucket, key string) error {
 	var prune bool
 	err := s.db.Transaction(ctx, func(tx sql.DatabaseTx) (err error) {
 		prune, err = tx.DeleteObject(ctx, bucket, key)
+		if err == nil && !prune {
+			_, err = tx.Bucket(ctx, bucket)
+		}
 		return
 	})
 	if err != nil {

@@ -142,6 +142,13 @@ func TestS3Basic(t *testing.T) {
 	// remove the object
 	tt.OKAll(cluster.S3.DeleteObject(bucket, objPath))
 
+	// assert deleting a missing object succeeds
+	tt.OKAll(cluster.S3.DeleteObject(bucket, objPath))
+
+	// assert deleting an object from a missing bucket fails
+	err = cluster.S3.DeleteObject("nonexistent", objPath)
+	tt.AssertIs(err, errBucketNotExists)
+
 	// try to get object
 	obj, err = cluster.S3.GetObject(bucket, objPath, getObjectOptions{})
 	tt.AssertContains(err, "NoSuchKey")
