@@ -3205,6 +3205,8 @@ func TestBucketObjects(t *testing.T) {
 	// Delete foo/baz in bucket 1 but first try bucket 2 since that should fail.
 	if err := ss.RemoveObjectBlocking(context.Background(), b2, "/foo/baz"); !errors.Is(err, api.ErrObjectNotFound) {
 		t.Fatal(err)
+	} else if err := ss.RemoveObjectBlocking(context.Background(), "missing", "/foo/baz"); !errors.Is(err, api.ErrBucketNotFound) {
+		t.Fatal(err)
 	} else if err := ss.RemoveObjectBlocking(context.Background(), b1, "/foo/baz"); err != nil {
 		t.Fatal(err)
 	} else if resp, err := ss.Objects(context.Background(), b1, "/foo/", "", "", "", "", "", -1, object.EncryptionKey{}); err != nil {
