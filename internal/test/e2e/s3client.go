@@ -185,6 +185,18 @@ func (c *s3TestClient) DeleteObject(bucket, objKey string) error {
 	return err
 }
 
+func (c *s3TestClient) DeleteObjects(bucket string, objKeys ...string) error {
+	var input s3aws.DeleteObjectsInput
+	input.SetBucket(bucket)
+	var del s3aws.Delete
+	for _, key := range objKeys {
+		del.Objects = append(del.Objects, &s3aws.ObjectIdentifier{Key: aws.String(key)})
+	}
+	input.SetDelete(&del)
+	_, err := c.s3.DeleteObjects(&input)
+	return err
+}
+
 func (c *s3TestClient) GetObject(bucket, objKey string, opts getObjectOptions) (getObjectResponse, error) {
 	var input s3aws.GetObjectInput
 	input.SetBucket(bucket)

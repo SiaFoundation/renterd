@@ -148,6 +148,8 @@ func TestS3Basic(t *testing.T) {
 	// assert deleting an object from a missing bucket fails
 	err = cluster.S3.DeleteObject("nonexistent", objPath)
 	tt.AssertIs(err, errBucketNotExists)
+	err = cluster.S3.DeleteObjects("nonexistent", objPath)
+	tt.AssertIs(err, errBucketNotExists)
 
 	// try to get object
 	obj, err = cluster.S3.GetObject(bucket, objPath, getObjectOptions{})
