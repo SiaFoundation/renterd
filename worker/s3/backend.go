@@ -366,18 +366,19 @@ func (s *s3) DeleteMulti(ctx context.Context, bucketName string, objects ...stri
 	var res gofakes3.MultiDeleteResult
 	for _, key := range objects {
 		err := s.b.DeleteObject(ctx, bucketName, key)
-		if utils.IsErr(err, api.ErrBucketNotFound) {
+		// check ErrObjectNotFound first, its message contains the key
+		if err == nil || utils.IsErr(err, api.ErrObjectNotFound) {
+			res.Deleted = append(res.Deleted, gofakes3.ObjectID{
+				Key:       key,
+				VersionID: "", // not supported
+			})
+		} else if utils.IsErr(err, api.ErrBucketNotFound) {
 			return gofakes3.MultiDeleteResult{}, gofakes3.BucketNotFound(bucketName)
-		} else if err != nil && !utils.IsErr(err, api.ErrObjectNotFound) {
+		} else {
 			res.Error = append(res.Error, gofakes3.ErrorResult{
 				Key:     key,
 				Code:    gofakes3.ErrInternal,
 				Message: err.Error(),
-			})
-		} else {
-			res.Deleted = append(res.Deleted, gofakes3.ObjectID{
-				Key:       key,
-				VersionID: "", // not supported
 			})
 		}
 	}
