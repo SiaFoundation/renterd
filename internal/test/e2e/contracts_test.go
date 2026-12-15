@@ -49,8 +49,11 @@ func TestFormContract(t *testing.T) {
 	tt.OK(err)
 
 	// assert the contract was added to the bus
-	_, err = b.Contract(context.Background(), contract.ID)
+	c, err := b.Contract(context.Background(), contract.ID)
 	tt.OK(err)
+	if c.InitialRenterFunds.Cmp(types.Siacoins(1)) <= 0 {
+		t.Fatalf("expected initial renter funds above %v, got %v", types.Siacoins(1), c.InitialRenterFunds)
+	}
 
 	// mine to the renew window
 	cluster.MineToRenewWindow()
