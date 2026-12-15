@@ -193,8 +193,13 @@ func (c *s3TestClient) DeleteObjects(bucket string, objKeys ...string) error {
 		del.Objects = append(del.Objects, &s3aws.ObjectIdentifier{Key: aws.String(key)})
 	}
 	input.SetDelete(&del)
-	_, err := c.s3.DeleteObjects(&input)
-	return err
+	out, err := c.s3.DeleteObjects(&input)
+	if err != nil {
+		return err
+	} else if len(out.Errors) > 0 {
+		return fmt.Errorf("failed to delete %d objects: %v", len(out.Errors), out.Errors)
+	}
+	return nil
 }
 
 func (c *s3TestClient) GetObject(bucket, objKey string, opts getObjectOptions) (getObjectResponse, error) {
