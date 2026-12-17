@@ -1,4 +1,4 @@
-module go.sia.tech/renterd/v2 // v2.9.6
+module go.sia.tech/renterd/v2 // v2.9.7
 
 go 1.26.0
 
