@@ -9,14 +9,14 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/gotd/contrib v0.26.0
 	github.com/klauspost/reedsolomon v1.14.2
-	github.com/mattn/go-sqlite3 v1.14.53
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/montanaflynn/stats v0.15.0
 	github.com/shopspring/decimal v1.6.0
 	go.sia.tech/core v0.22.2
 	go.sia.tech/coreutils v0.25.7
 	go.sia.tech/gofakes3 v0.0.5
-	go.sia.tech/jape v0.14.4
-	go.sia.tech/web/renterd v0.88.2
+	go.sia.tech/jape v0.14.5
+	go.sia.tech/web/renterd v0.89.1
 	go.uber.org/zap v1.28.0
 	golang.org/x/crypto v0.61.0
 	golang.org/x/sys v0.51.0
@@ -29,13 +29,13 @@ require (
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
-	github.com/bytedance/sonic v1.15.4 // indirect
-	github.com/bytedance/sonic/loader v0.5.2 // indirect
+	github.com/bytedance/sonic v1.16.0 // indirect
+	github.com/bytedance/sonic/loader v0.5.3 // indirect
 	github.com/cloudwego/base64x v0.1.6 // indirect
 	github.com/dunglas/httpsfv v1.1.1 // indirect
 	github.com/jmespath/go-jmespath v0.4.0 // indirect
 	github.com/julienschmidt/httprouter v1.3.0 // indirect
-	github.com/klauspost/compress v1.20.1 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/quic-go/quic-go v0.66.1-0.20261206062329-6b89a2d7a583 // indirect
