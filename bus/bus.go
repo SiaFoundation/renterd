@@ -76,10 +76,12 @@ type (
 		AddBlocks(blocks []types.Block) error
 		AddPoolTransactions(txns []types.Transaction) (bool, error)
 		AddV2PoolTransactions(basis types.ChainIndex, txns []types.V2Transaction) (known bool, err error)
+		BestIndex(height uint64) (types.ChainIndex, bool)
 		Block(id types.BlockID) (types.Block, bool)
 		OnReorg(fn func(types.ChainIndex)) (cancel func())
 		PoolTransaction(txid types.TransactionID) (types.Transaction, bool)
 		PoolTransactions() []types.Transaction
+		State(id types.BlockID) (consensus.State, bool)
 		V2PoolTransactions() []types.V2Transaction
 		Tip() types.ChainIndex
 		TipState() consensus.State
