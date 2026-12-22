@@ -1,3 +1,14 @@
+## 2.9.7 (2026-12-22)
+
+### Fixes
+
+- Fix duplicate consensus info insert after chain state reset on MySQL.
+- Return a bucket not found error when deleting an object from a bucket that doesn't exist.
+- Fix S3 authentication error responses missing Content-Type header.
+- Fix S3 DeleteObject error handling for missing objects and bus errors.
+- Update core from v0.21.8 to v0.22.2.
+- Update coreutils from v0.25.3 to v0.25.8.
+
 ## 2.9.6 (2026-10-30)
 
 ### Fixes
