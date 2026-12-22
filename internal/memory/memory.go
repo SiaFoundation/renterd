@@ -64,7 +64,7 @@ func newMemoryManagerCustom(maxMemory uint64, logger *zap.SugaredLogger) MemoryM
 
 func (mm *memoryManager) Limit(amt uint64) (MemoryManager, error) {
 	if amt > mm.totalAvailable {
-		return nil, fmt.Errorf("cannot limit memory to %v when only %v is available", amt, mm.available)
+		return nil, fmt.Errorf("cannot limit memory to %v when only %v is available", amt, mm.totalAvailable)
 	}
 	return &limitMemoryManager{
 		parent: mm,
@@ -88,20 +88,25 @@ func (mm *memoryManager) AcquireMemory(ctx context.Context, amt uint64) Memory {
 	} else if mm.totalAvailable < amt {
 		mm.logger.Errorf("cannot acquire %v memory with only %v available", amt, mm.totalAvailable)
 		return nil
+	} else if ctx.Err() != nil {
+		return nil
 	}
+
+	stop := context.AfterFunc(ctx, func() {
+		mm.sigNewMem.L.Lock()
+		mm.sigNewMem.Broadcast()
+		mm.sigNewMem.L.Unlock()
+	})
+	defer stop()
+
 	// block until enough memory is available
 	mm.sigNewMem.L.Lock()
 	for mm.available < amt {
-		mm.sigNewMem.Wait()
-
-		// check if the context was canceled in the meantime
-		select {
-		case <-ctx.Done():
-			mm.sigNewMem.Broadcast() // flush out other cancelled goroutines
+		if ctx.Err() != nil {
 			mm.sigNewMem.L.Unlock()
 			return nil
-		default:
 		}
+		mm.sigNewMem.Wait()
 	}
 	mm.available -= amt
 	mm.sigNewMem.Signal() // wake next goroutine
@@ -170,7 +175,14 @@ func (lmm *limitMemoryManager) AcquireMemory(ctx context.Context, amt uint64) Me
 }
 
 func (lmm *limitMemoryManager) Limit(amt uint64) (MemoryManager, error) {
-	return lmm.child.Limit(amt)
+	child, err := lmm.child.Limit(amt)
+	if err != nil {
+		return nil, err
+	}
+	return &limitMemoryManager{
+		parent: lmm.parent,
+		child:  child,
+	}, nil
 }
 
 func (lam *limitAcquiredMemory) Release() {
