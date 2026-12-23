@@ -58,6 +58,8 @@ func (cr *contentReader) Read(p []byte) (int, error) {
 func serveContent(rw http.ResponseWriter, req *http.Request, name string, content io.Reader, hor api.HeadObjectResponse) {
 	// set content type and etag
 	rw.Header().Set("Content-Type", hor.ContentType)
+	rw.Header().Set("Content-Security-Policy", "sandbox")
+	rw.Header().Set("X-Content-Type-Options", "nosniff")
 	rw.Header().Set("ETag", api.FormatETag(hor.Etag))
 
 	// set the user metadata headers
