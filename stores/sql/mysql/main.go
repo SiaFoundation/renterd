@@ -654,17 +654,50 @@ func (tx *MainDatabaseTx) PrunableContractRoots(ctx context.Context, fcid types.
 }
 
 func (tx *MainDatabaseTx) PruneHostSectors(ctx context.Context, limit int64) (int64, error) {
-	res, err := tx.Exec(ctx, `DELETE FROM host_sectors
-WHERE db_host_id NOT IN (
-	SELECT h.id
-	FROM contracts c
-	INNER JOIN hosts h ON c.host_id = h.id
-	WHERE c.archival_reason IS NULL
-) LIMIT ?`, limit)
+	// fetch hosts separately, a subquery in the DELETE would lock the contracts
+	// table and prevent using the index on db_host_id. NO_SEMIJOIN avoids a
+	// full scan of host_sectors.
+	rows, err := tx.Query(ctx, `
+SELECT h.id
+FROM hosts h
+WHERE NOT EXISTS (
+	SELECT 1 FROM contracts c WHERE c.host_id = h.id AND c.archival_reason IS NULL
+) AND EXISTS (
+	SELECT /*+ NO_SEMIJOIN() */ 1 FROM host_sectors hs WHERE hs.db_host_id = h.id
+)`)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("failed to fetch hosts: %w", err)
 	}
-	return res.RowsAffected()
+	defer rows.Close()
+
+	var hostIDs []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return 0, fmt.Errorf("failed to scan host id: %w", err)
+		}
+		hostIDs = append(hostIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("failed to fetch hosts: %w", err)
+	}
+
+	var deleted int64
+	for _, id := range hostIDs {
+		if deleted >= limit {
+			break
+		}
+		res, err := tx.Exec(ctx, "DELETE FROM host_sectors WHERE db_host_id = ? LIMIT ?", id, limit-deleted)
+		if err != nil {
+			return 0, fmt.Errorf("failed to delete host sectors: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		deleted += n
+	}
+	return deleted, nil
 }
 
 func (tx *MainDatabaseTx) PruneSlabs(ctx context.Context, limit int64) (int64, error) {
