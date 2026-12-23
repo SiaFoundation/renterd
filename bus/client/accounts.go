@@ -2,6 +2,9 @@ package client
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io"
 	"net/url"
 
 	rhpv4 "go.sia.tech/core/rhp/v4"
@@ -24,6 +27,9 @@ func (c *Client) FundAccount(ctx context.Context, account rhpv4.Account, fcid ty
 		Amount:     amount,
 		ContractID: fcid,
 	}, &resp)
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		err = fmt.Errorf("%w: %w", api.ErrDepositUnconfirmed, err)
+	}
 	return resp.Deposit, err
 }
 
