@@ -93,7 +93,7 @@ func (t *transport) Dial(ctx context.Context, dialer Dialer, hk types.PublicKey,
 		// dial host
 		conn, err := dialer.Dial(ctx, hk, addr)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%w: %w", ErrDialTransport, err)
 		}
 
 		// upgrade conn

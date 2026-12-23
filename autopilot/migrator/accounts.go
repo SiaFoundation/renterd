@@ -17,13 +17,11 @@ func (m *Migrator) FundAccount(ctx context.Context, fcid types.FileContractID, h
 		if balance.Cmp(desired) >= 0 {
 			return types.ZeroCurrency, nil
 		}
-		deposit := desired.Sub(balance)
 
 		// fund the account
-		var err error
-		deposit, err = m.bus.FundAccount(ctx, acc.ID(), fcid, desired.Sub(balance))
+		deposit, err := m.bus.FundAccount(ctx, acc.ID(), fcid, desired.Sub(balance))
 		if err != nil {
-			return types.ZeroCurrency, fmt.Errorf("failed to fund account with %v; %w", deposit, err)
+			return deposit, fmt.Errorf("failed to fund account with %v; %w", deposit, err)
 		}
 
 		// log the account balance after funding

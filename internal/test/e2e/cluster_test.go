@@ -8,7 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
+	"math/big"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +27,7 @@ import (
 	"go.sia.tech/core/types"
 	"go.sia.tech/coreutils"
 	"go.sia.tech/coreutils/chain"
+	rhp4 "go.sia.tech/coreutils/rhp/v4"
 	"go.sia.tech/coreutils/rhp/v4/siamux"
 	"go.sia.tech/coreutils/testutil"
 	"go.sia.tech/coreutils/wallet"
@@ -38,8 +42,81 @@ import (
 	"go.sia.tech/renterd/v2/object"
 	"go.sia.tech/renterd/v2/stores/sql"
 	"go.sia.tech/renterd/v2/stores/sql/sqlite"
+	"go.uber.org/zap"
 	"lukechampine.com/frand"
 )
+
+type (
+	// unconfirmedContractor is a contractor that credits deposits but closes
+	// all connections before the host can confirm them.
+	unconfirmedContractor struct {
+		*testutil.EphemeralContractor
+		denyDeposits bool
+		l            *unconfirmedListener
+
+		mu       sync.Mutex
+		deposits map[rhpv4.Account]types.Currency
+	}
+
+	// unconfirmedListener is a listener that can close its accepted
+	// connections.
+	unconfirmedListener struct {
+		net.Listener
+
+		mu    sync.Mutex
+		conns []net.Conn
+	}
+)
+
+func (uc *unconfirmedContractor) AccountBalance(account rhpv4.Account) (types.Currency, error) {
+	if uc.denyDeposits {
+		return types.ZeroCurrency, nil
+	}
+	return uc.EphemeralContractor.AccountBalance(account)
+}
+
+func (uc *unconfirmedContractor) CreditAccountsWithContract(deposits []rhpv4.AccountDeposit, contractID types.FileContractID, revision types.V2FileContract, usage rhpv4.Usage) ([]types.Currency, error) {
+	balances, err := uc.EphemeralContractor.CreditAccountsWithContract(deposits, contractID, revision, usage)
+	if err != nil {
+		return nil, err
+	}
+
+	uc.mu.Lock()
+	for _, deposit := range deposits {
+		uc.deposits[deposit.Account] = uc.deposits[deposit.Account].Add(deposit.Amount)
+	}
+	uc.mu.Unlock()
+
+	uc.l.CloseConns()
+	return balances, nil
+}
+
+func (uc *unconfirmedContractor) Deposits() map[rhpv4.Account]types.Currency {
+	uc.mu.Lock()
+	defer uc.mu.Unlock()
+	return maps.Clone(uc.deposits)
+}
+
+func (ul *unconfirmedListener) Accept() (net.Conn, error) {
+	conn, err := ul.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+
+	ul.mu.Lock()
+	ul.conns = append(ul.conns, conn)
+	ul.mu.Unlock()
+	return conn, nil
+}
+
+func (ul *unconfirmedListener) CloseConns() {
+	ul.mu.Lock()
+	defer ul.mu.Unlock()
+	for _, conn := range ul.conns {
+		conn.Close()
+	}
+	ul.conns = nil
+}
 
 func TestObjectsWithNoDelimiter(t *testing.T) {
 	// assertMetadata asserts ModTime, ETag and MimeType are set and then clears
@@ -1318,6 +1395,95 @@ func TestParallelDownload(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// TestEphemeralAccountUnconfirmedDeposits tests funding accounts on a host that
+// keeps every deposit but closes the connection before confirming it.
+func TestEphemeralAccountUnconfirmedDeposits(t *testing.T) {
+	runTest := func(denyDeposits bool) {
+		t.Helper()
+
+		cluster := newTestCluster(t, testClusterOptions{})
+		defer cluster.Shutdown()
+		tt := cluster.tt
+
+		// add host
+		h := cluster.NewHost()
+		tt.OK(h.rhp4Listener.Close())
+		l, err := net.Listen("tcp", "localhost:0")
+		tt.OK(err)
+		ul := &unconfirmedListener{Listener: l}
+		h.rhp4Listener = ul
+		uc := &unconfirmedContractor{
+			EphemeralContractor: h.contractsV2,
+			denyDeposits:        denyDeposits,
+			deposits:            make(map[rhpv4.Account]types.Currency),
+			l:                   ul,
+		}
+		go siamux.Serve(ul, rhp4.NewServer(h.privKey, cluster.cm, uc, h.wallet, h.settings, testutil.NewEphemeralSectorStore(), rhp4.WithPriceTableValidity(30*time.Minute)), zap.NewNop())
+		cluster.AddHost(h)
+		cluster.WaitForContracts()
+
+		// wait until the worker and migrator stopped funding their account
+		tt.Retry(300, 100*time.Millisecond, func() error {
+			cluster.MineBlocks(1)
+
+			if n := len(uc.Deposits()); n != 2 {
+				return fmt.Errorf("expected 2 funded accounts, got %v", n)
+			} else if !denyDeposits {
+				if acc := cluster.Accounts()[0]; acc.RequiresSync || acc.Balance.Sign() == 0 {
+					return errors.New("account not synced")
+				}
+				return nil
+			}
+
+			resp, err := cluster.Bus.Alerts(context.Background(), alerts.AlertsOpts{Severity: alerts.SeverityError})
+			tt.OK(err)
+			var blocked int
+			for _, alert := range resp.Alerts {
+				if alert.Message == "Ephemeral account refill failed" {
+					blocked++
+				}
+			}
+			if blocked != 2 {
+				return fmt.Errorf("expected 2 alerts, got %v", blocked)
+			}
+			return nil
+		})
+
+		// assert deposits, a host that denies them is refilled until the drift
+		// limit is exceeded twice since the drift is reset once
+		limit := types.Siacoins(1)
+		maxNegDrift := new(big.Int).Neg(types.Siacoins(4).Big())
+		if denyDeposits {
+			limit = types.Siacoins(10)
+		}
+		deposits := uc.Deposits()
+		for _, deposited := range deposits {
+			if deposited.Cmp(limit) > 0 {
+				t.Fatal("unexpected", deposited)
+			}
+		}
+
+		// assert account state
+		acc := cluster.Accounts()[0]
+		if denyDeposits {
+			if acc.Balance.Sign() != 0 || acc.Drift.Cmp(maxNegDrift) >= 0 {
+				t.Fatal("unexpected", acc.Balance, acc.Drift)
+			}
+		} else if acc.Balance.Cmp(limit.Big()) != 0 || acc.Drift.Sign() != 0 {
+			t.Fatal("unexpected", acc.Balance, acc.Drift)
+		}
+
+		// assert no more deposits are made
+		time.Sleep(50 * testWorkerCfg().AccountsRefillInterval)
+		if got := uc.Deposits(); !reflect.DeepEqual(got, deposits) {
+			t.Fatal("unexpected", got, deposits)
+		}
+	}
+
+	runTest(false)
+	runTest(true)
 }
 
 // TestEphemeralAccountSync verifies that setting the requiresSync flag makes

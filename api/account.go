@@ -13,6 +13,9 @@ import (
 )
 
 var (
+	// ErrDepositUnconfirmed indicates that the account deposit may have succeeded.
+	ErrDepositUnconfirmed = errors.New("account deposit was not confirmed by the host")
+
 	// ErrRequiresSyncSetRecently indicates that an account can't be set to sync
 	// yet because it has been set too recently.
 	ErrRequiresSyncSetRecently = errors.New("account had 'requiresSync' flag set recently")

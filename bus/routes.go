@@ -20,6 +20,7 @@ import (
 	rhp4utils "go.sia.tech/coreutils/rhp/v4"
 	ibus "go.sia.tech/renterd/v2/internal/bus"
 	"go.sia.tech/renterd/v2/internal/prometheus"
+	rhp4 "go.sia.tech/renterd/v2/internal/rhp/v4"
 	"go.sia.tech/renterd/v2/internal/utils"
 	"go.sia.tech/renterd/v2/stores/sql"
 
@@ -88,7 +89,12 @@ func (b *Bus) accountsFundHandler(jc jape.Context) {
 			Amount:  deposit,
 		},
 	})
-	if jc.Check("failed to fund account", err) != nil {
+	// not utils.IsErr, a host could fake a dial error in its response
+	if errors.Is(err, rhp4.ErrDialTransport) {
+		jc.Error(fmt.Errorf("failed to fund account: %w", err), http.StatusInternalServerError)
+		return
+	} else if err != nil {
+		jc.Error(fmt.Errorf("failed to fund account: %w: %w", api.ErrDepositUnconfirmed, err), http.StatusInternalServerError)
 		return
 	}
 
