@@ -732,19 +732,12 @@ func (w *Worker) FundAccount(ctx context.Context, fcid types.FileContractID, hk 
 		// return early if we have the desired balance
 		if balance.Cmp(desired) >= 0 {
 			return types.ZeroCurrency, nil
-		} else if err := ctx.Err(); err != nil {
-			return types.ZeroCurrency, err
 		}
 
 		// fund the account
-		amount := desired.Sub(balance)
-		deposit, err := w.bus.FundAccount(ctx, acc.ID(), fcid, amount)
+		deposit, err := w.bus.FundAccount(ctx, acc.ID(), fcid, desired.Sub(balance))
 		if err != nil {
-			err = fmt.Errorf("failed to fund account with %v; %w", amount, err)
-			if utils.IsErr(err, api.ErrDepositUnconfirmed) || errors.Is(err, ctx.Err()) || errors.Is(err, context.Cause(ctx)) {
-				return amount, err
-			}
-			return types.ZeroCurrency, err
+			return deposit, fmt.Errorf("failed to fund account with %v; %w", deposit, err)
 		}
 
 		// log the account balance after funding
