@@ -4816,6 +4816,57 @@ func TestPutContract(t *testing.T) {
 	}
 }
 
+func TestPruneHostSectors(t *testing.T) {
+	ss := newTestSQLStore(t, defaultTestSQLStoreConfig)
+	defer ss.Close()
+
+	// add 3 hosts with 5 sectors each
+	for i := byte(1); i <= 3; i++ {
+		hk := types.PublicKey{i}
+		if err := insertHost(ss.DB(), hk); err != nil {
+			t.Fatal(err)
+		} else if _, err := insertContract(ss.DB(), hk, types.FileContractID{i}, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	prune := func(limit, expected int64) {
+		t.Helper()
+		var n int64
+		if err := ss.db.Transaction(context.Background(), func(tx sql.DatabaseTx) (err error) {
+			n, err = tx.PruneHostSectors(context.Background(), limit)
+			return
+		}); err != nil {
+			t.Fatal(err)
+		} else if n != expected {
+			t.Fatalf("expected %d pruned sectors, got %d", expected, n)
+		}
+	}
+
+	// nothing to prune while all contracts are active
+	prune(100, 0)
+
+	// archive the contracts of the first 2 hosts
+	if err := ss.db.Transaction(context.Background(), func(tx sql.DatabaseTx) error {
+		return errors.Join(
+			tx.ArchiveContract(context.Background(), types.FileContractID{1}, api.ContractArchivalReasonRenewed),
+			tx.ArchiveContract(context.Background(), types.FileContractID{2}, api.ContractArchivalReasonRenewed),
+		)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// prune in batches that span both hosts
+	prune(7, 7)
+	prune(7, 3)
+	prune(7, 0)
+
+	// only the sectors of the active host remain
+	if n := ss.Count("host_sectors"); n != 5 {
+		t.Fatalf("expected 5 host sectors, got %d", n)
+	}
+}
+
 func TestHostSectors(t *testing.T) {
 	ss := newTestSQLStore(t, defaultTestSQLStoreConfig)
 	defer ss.Close()
