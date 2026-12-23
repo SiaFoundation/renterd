@@ -21,14 +21,20 @@ func TestServeContent(t *testing.T) {
 			Size:        int64(len(body)),
 		})
 
-		if rec.Code != http.StatusOK {
-			t.Fatal("unexpected", rec.Code)
-		} else if ct := rec.Header().Get("Content-Type"); ct != "text/html" {
+		resp := rec.Result()
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatal("unexpected", resp.StatusCode)
+		} else if ct := resp.Header.Get("Content-Type"); ct != "text/html" {
 			t.Fatal("unexpected", ct)
-		} else if csp := rec.Header().Get("Content-Security-Policy"); csp != "sandbox" {
+		} else if csp := resp.Header.Get("Content-Security-Policy"); csp != "sandbox" {
 			t.Fatal("unexpected", csp)
-		} else if cto := rec.Header().Get("X-Content-Type-Options"); cto != "nosniff" {
+		} else if cto := resp.Header.Get("X-Content-Type-Options"); cto != "nosniff" {
 			t.Fatal("unexpected", cto)
+		} else if method == http.MethodGet && rec.Body.String() != body {
+			t.Fatal("unexpected", rec.Body.String())
+		} else if method == http.MethodHead && rec.Body.Len() != 0 {
+			t.Fatal("unexpected", rec.Body.Len())
 		}
 	}
 }
