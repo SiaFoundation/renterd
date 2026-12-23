@@ -732,6 +732,8 @@ func (w *Worker) FundAccount(ctx context.Context, fcid types.FileContractID, hk 
 		// return early if we have the desired balance
 		if balance.Cmp(desired) >= 0 {
 			return types.ZeroCurrency, nil
+		} else if err := ctx.Err(); err != nil {
+			return types.ZeroCurrency, err
 		}
 
 		// fund the account

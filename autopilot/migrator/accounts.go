@@ -17,6 +17,8 @@ func (m *Migrator) FundAccount(ctx context.Context, fcid types.FileContractID, h
 		// return early if we have the desired balance
 		if balance.Cmp(desired) >= 0 {
 			return types.ZeroCurrency, nil
+		} else if err := ctx.Err(); err != nil {
+			return types.ZeroCurrency, err
 		}
 
 		// fund the account

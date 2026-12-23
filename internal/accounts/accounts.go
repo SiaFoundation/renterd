@@ -392,6 +392,16 @@ func (a *Manager) refillAccount(ctx context.Context, contract api.ContractMetada
 	// fetch the account
 	account := a.Account(contract.HostKey)
 
+	// check if a resync is needed
+	var syncErr error
+	if account.RequiresSync {
+		// sync the account
+		syncErr = a.syncer.SyncAccount(ctx, contract.ID, host)
+
+		// refetch the account after syncing
+		account = a.Account(contract.HostKey)
+	}
+
 	// check if a host is potentially cheating before refilling.
 	// We only check against the max drift if the account's drift is
 	// negative because we don't care if we have more money than
@@ -399,7 +409,7 @@ func (a *Manager) refillAccount(ctx context.Context, contract api.ContractMetada
 	if account.Drift.Cmp(maxNegDrift) < 0 {
 		// check if we can reset the drift according to our ratelimit
 		acc := a.account(account.HostKey)
-		if acc.driftRate.Allow() {
+		if syncErr == nil && acc.driftRate.Allow() {
 			// reset the drift
 			if err := a.ResetDrift(acc.ID()); err != nil {
 				return false, fmt.Errorf("failed to reset drift: %w", err)
@@ -421,16 +431,8 @@ func (a *Manager) refillAccount(ctx context.Context, contract api.ContractMetada
 		_ = a.alerts.DismissAlerts(a.shutdownCtx, alerts.IDForAccount(alertAccountRefillID, rhpv4.Account(account.ID)))
 	}
 
-	// check if a resync is needed
-	if account.RequiresSync {
-		// sync the account
-		err := a.syncer.SyncAccount(ctx, contract.ID, host)
-		if err != nil {
-			return false, fmt.Errorf("failed to sync account's balance: %w", err)
-		}
-
-		// refetch the account after syncing
-		account = a.Account(contract.HostKey)
+	if syncErr != nil {
+		return false, fmt.Errorf("failed to sync account's balance: %w", syncErr)
 	}
 
 	// check if refill is needed
