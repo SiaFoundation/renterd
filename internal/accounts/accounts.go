@@ -474,7 +474,8 @@ func (a *Account) Key() types.PrivateKey {
 }
 
 // WithDeposit increases the balance of an account by the amount returned by
-// amtFn if amtFn doesn't return an error.
+// amtFn if amtFn doesn't return an error. An amount returned alongside an error
+// is recorded as negative drift and the account is synced before its next use.
 func (a *Account) WithDeposit(amtFn func(types.Currency) (types.Currency, error)) error {
 	a.rwmu.RLock()
 	defer a.rwmu.RUnlock()
@@ -485,6 +486,9 @@ func (a *Account) WithDeposit(amtFn func(types.Currency) (types.Currency, error)
 
 	amt, err := amtFn(balance)
 	if err != nil {
+		if !amt.IsZero() {
+			a.addUnconfirmedDeposit(amt.Big())
+		}
 		return err
 	}
 	a.addAmount(amt.Big())
@@ -548,6 +552,21 @@ func (a *Account) addAmount(amt *big.Int) {
 			"balanceBefore", balanceBefore,
 			"balanceAfter", a.acc.Balance.String())
 	}
+}
+
+func (a *Account) addUnconfirmedDeposit(amt *big.Int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.acc.Drift.Sub(a.acc.Drift, amt)
+	a.acc.RequiresSync = true
+	a.requiresSyncTime = time.Now()
+
+	a.logger.Warnw("account deposit was not confirmed by the host",
+		"account", a.acc.ID,
+		"host", a.acc.HostKey.String(),
+		"amt", amt.String(),
+		"drift", a.acc.Drift.String())
 }
 
 func (a *Account) convert() api.Account {

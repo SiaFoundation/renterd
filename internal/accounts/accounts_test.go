@@ -162,6 +162,52 @@ func TestAccounts(t *testing.T) {
 	}); !cmp.Equal(acc, expected, comparer) {
 		t.Fatal("account doesn't match expectation", cmp.Diff(acc, expected, comparer))
 	}
+
+	// fail a deposit that never reached the host, the account shouldn't change
+	errDeposit := errors.New("deposit failed")
+	if err := account.WithDeposit(func(types.Currency) (types.Currency, error) {
+		return types.ZeroCurrency, errDeposit
+	}); !errors.Is(err, errDeposit) {
+		t.Fatal("unexpected", err)
+	} else if got := mgr.Account(hk); !cmp.Equal(got, acc, comparer) {
+		t.Fatal("account doesn't match expectation", cmp.Diff(got, acc, comparer))
+	}
+
+	// fail a deposit the host might have credited, the amount should be
+	// recorded as drift and the account should require a sync
+	if err := account.WithDeposit(func(types.Currency) (types.Currency, error) {
+		return types.Siacoins(1), errDeposit
+	}); !errors.Is(err, errDeposit) {
+		t.Fatal("unexpected", err)
+	}
+	acc = mgr.Account(hk)
+	if expected := (api.Account{
+		CleanShutdown: true,
+		RequiresSync:  true,
+		ID:            api.AccountID(account.ID()),
+		HostKey:       hk,
+		Balance:       newBalance,
+		Drift:         new(big.Int).Sub(newDrift, types.Siacoins(1).Big()),
+		Owner:         "test",
+	}); !cmp.Equal(acc, expected, comparer) {
+		t.Fatal("account doesn't match expectation", cmp.Diff(acc, expected, comparer))
+	}
+
+	// sync the balance with the deposit credited, the drift should be undone
+	creditedBalance := new(big.Int).Add(newBalance, types.Siacoins(1).Big())
+	account.setBalance(creditedBalance)
+	acc = mgr.Account(hk)
+	if expected := (api.Account{
+		CleanShutdown: true,
+		RequiresSync:  false,
+		ID:            api.AccountID(account.ID()),
+		HostKey:       hk,
+		Balance:       creditedBalance,
+		Drift:         newDrift,
+		Owner:         "test",
+	}); !cmp.Equal(acc, expected, comparer) {
+		t.Fatal("account doesn't match expectation", cmp.Diff(acc, expected, comparer))
+	}
 }
 
 func TestResetAccountDriftRate(t *testing.T) {

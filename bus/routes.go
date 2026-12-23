@@ -88,7 +88,8 @@ func (b *Bus) accountsFundHandler(jc jape.Context) {
 			Amount:  deposit,
 		},
 	})
-	if jc.Check("failed to fund account", err) != nil {
+	if err != nil {
+		jc.Error(fmt.Errorf("failed to fund account: %w: %w", api.ErrDepositUnconfirmed, err), http.StatusInternalServerError)
 		return
 	}
 

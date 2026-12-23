@@ -7,6 +7,7 @@ import (
 	rhpv4 "go.sia.tech/core/rhp/v4"
 	"go.sia.tech/core/types"
 	"go.sia.tech/renterd/v2/api"
+	"go.sia.tech/renterd/v2/internal/utils"
 )
 
 func (m *Migrator) FundAccount(ctx context.Context, fcid types.FileContractID, hk types.PublicKey, desired types.Currency) error {
@@ -17,13 +18,16 @@ func (m *Migrator) FundAccount(ctx context.Context, fcid types.FileContractID, h
 		if balance.Cmp(desired) >= 0 {
 			return types.ZeroCurrency, nil
 		}
-		deposit := desired.Sub(balance)
 
 		// fund the account
-		var err error
-		deposit, err = m.bus.FundAccount(ctx, acc.ID(), fcid, desired.Sub(balance))
+		amount := desired.Sub(balance)
+		deposit, err := m.bus.FundAccount(ctx, acc.ID(), fcid, amount)
 		if err != nil {
-			return types.ZeroCurrency, fmt.Errorf("failed to fund account with %v; %w", deposit, err)
+			err = fmt.Errorf("failed to fund account with %v; %w", amount, err)
+			if utils.IsErr(err, api.ErrDepositUnconfirmed) || ctx.Err() != nil {
+				return amount, err
+			}
+			return types.ZeroCurrency, err
 		}
 
 		// log the account balance after funding
