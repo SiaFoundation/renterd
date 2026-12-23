@@ -296,7 +296,7 @@ func TestResetAccountDriftRate(t *testing.T) {
 	account.driftRate = rate.NewLimiter(rate.Every(driftResetInterval), 1)
 	reset()
 	b.syncFn = failed
-	if _, err := mgr.refillAccount(context.Background(), b.contracts[0], hi); !errors.Is(err, errMaxDriftExceeded) {
+	if _, err := mgr.refillAccount(context.Background(), b.contracts[0], hi); !errors.Is(err, errMaxDriftExceeded) || !errors.Is(err, errSync) {
 		t.Fatal("unexpected", err)
 	} else if account.acc.Drift.Cmp(new(big.Int).Neg(types.Siacoins(5).Big())) != 0 || b.numFunded != 0 {
 		t.Fatal("unexpected", account.acc.Drift, b.numFunded)

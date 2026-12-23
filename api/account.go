@@ -13,8 +13,7 @@ import (
 )
 
 var (
-	// ErrDepositUnconfirmed indicates that funding an account failed after the
-	// host was sent the signed payment, so the host might have kept it.
+	// ErrDepositUnconfirmed indicates that the account deposit may have succeeded.
 	ErrDepositUnconfirmed = errors.New("account deposit was not confirmed by the host")
 
 	// ErrRequiresSyncSetRecently indicates that an account can't be set to sync

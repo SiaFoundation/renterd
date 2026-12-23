@@ -2,6 +2,7 @@ package migrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	rhpv4 "go.sia.tech/core/rhp/v4"
@@ -26,7 +27,7 @@ func (m *Migrator) FundAccount(ctx context.Context, fcid types.FileContractID, h
 		deposit, err := m.bus.FundAccount(ctx, acc.ID(), fcid, amount)
 		if err != nil {
 			err = fmt.Errorf("failed to fund account with %v; %w", amount, err)
-			if utils.IsErr(err, api.ErrDepositUnconfirmed) || ctx.Err() != nil {
+			if utils.IsErr(err, api.ErrDepositUnconfirmed) || errors.Is(err, ctx.Err()) || errors.Is(err, context.Cause(ctx)) {
 				return amount, err
 			}
 			return types.ZeroCurrency, err

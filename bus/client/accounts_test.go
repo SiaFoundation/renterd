@@ -15,14 +15,16 @@ import (
 func TestFundAccountResponseLoss(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := json.NewDecoder(r.Body).Decode(&api.AccountsFundRequest{}); err != nil {
-			t.Fatal(err)
+			t.Error(err)
+			return
 		}
 		conn, _, err := w.(http.Hijacker).Hijack()
 		if err != nil {
-			t.Fatal(err)
+			t.Error(err)
+			return
 		}
 		if err := conn.Close(); err != nil {
-			t.Fatal(err)
+			t.Error(err)
 		}
 	}))
 	defer srv.Close()

@@ -418,14 +418,18 @@ func (a *Manager) refillAccount(ctx context.Context, contract api.ContractMetada
 			account = acc.convert() // update account
 		} else {
 			// register alert
-			alert := newAccountRefillAlert(api.AccountID(account.ID), contract, errMaxDriftExceeded,
+			err := errMaxDriftExceeded
+			if syncErr != nil {
+				err = fmt.Errorf("%w: failed to sync account balance: %w", err, syncErr)
+			}
+			alert := newAccountRefillAlert(api.AccountID(account.ID), contract, err,
 				"accountID", account.ID.String(),
 				"hostKey", contract.HostKey.String(),
 				"balance", account.Balance.String(),
 				"drift", account.Drift.String(),
 			)
 			_ = a.alerts.RegisterAlert(a.shutdownCtx, alert)
-			return false, fmt.Errorf("not refilling account since host is potentially cheating: %w", errMaxDriftExceeded)
+			return false, fmt.Errorf("not refilling account since host is potentially cheating: %w", err)
 		}
 	} else {
 		_ = a.alerts.DismissAlerts(a.shutdownCtx, alerts.IDForAccount(alertAccountRefillID, rhpv4.Account(account.ID)))
