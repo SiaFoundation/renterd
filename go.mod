@@ -10,7 +10,7 @@ require (
 	github.com/gotd/contrib v0.26.0
 	github.com/klauspost/reedsolomon v1.14.2
 	github.com/mattn/go-sqlite3 v1.14.55
-	github.com/montanaflynn/stats v0.15.0
+	github.com/montanaflynn/stats v0.16.1
 	github.com/shopspring/decimal v1.6.0
 	go.sia.tech/core v0.22.2
 	go.sia.tech/coreutils v0.25.8
