@@ -8,12 +8,12 @@ require (
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/google/go-cmp v0.7.0
 	github.com/gotd/contrib v0.26.0
-	github.com/klauspost/reedsolomon v1.14.2
+	github.com/klauspost/reedsolomon v1.15.0
 	github.com/mattn/go-sqlite3 v1.14.55
-	github.com/montanaflynn/stats v0.15.0
+	github.com/montanaflynn/stats v0.16.2
 	github.com/shopspring/decimal v1.6.0
 	go.sia.tech/core v0.22.2
-	go.sia.tech/coreutils v0.25.8
+	go.sia.tech/coreutils v0.25.9
 	go.sia.tech/gofakes3 v0.0.5
 	go.sia.tech/jape v0.14.5
 	go.sia.tech/web/renterd v0.89.1
@@ -36,7 +36,7 @@ require (
 	github.com/jmespath/go-jmespath v0.4.0 // indirect
 	github.com/julienschmidt/httprouter v1.3.0 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
-	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
+	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/quic-go/quic-go v0.66.1-0.20261206062329-6b89a2d7a583 // indirect
 	github.com/quic-go/webtransport-go v0.14.0 // indirect
