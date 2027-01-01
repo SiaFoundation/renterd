@@ -101,10 +101,13 @@ func (mm *memoryManager) AcquireMemory(ctx context.Context, amt uint64) Memory {
 
 	// block until enough memory is available
 	mm.sigNewMem.L.Lock()
-	for mm.available < amt {
+	for {
 		if ctx.Err() != nil {
+			mm.sigNewMem.Broadcast() // pass on the wakeup we may have consumed
 			mm.sigNewMem.L.Unlock()
 			return nil
+		} else if mm.available >= amt {
+			break
 		}
 		mm.sigNewMem.Wait()
 	}

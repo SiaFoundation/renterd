@@ -120,3 +120,54 @@ func TestAcquireMemoryContextCanceled(t *testing.T) {
 		t.Fatal("AcquireMemory deadlocked after context cancellation")
 	}
 }
+
+func TestAcquireMemoryCanceledWaiterPassesWakeup(t *testing.T) {
+	mm := NewManager(100, zap.NewNop())
+
+	held := mm.AcquireMemory(context.Background(), 100)
+	if held == nil {
+		t.Fatal("failed to acquire initial memory")
+	}
+
+	// first waiter gets canceled, second one should still be served
+	ctx, cancel := context.WithCancel(context.Background())
+	canceled := make(chan Memory, 1)
+	go func() {
+		canceled <- mm.AcquireMemory(ctx, 50)
+	}()
+	time.Sleep(20 * time.Millisecond)
+
+	waiting := make(chan Memory, 1)
+	go func() {
+		waiting <- mm.AcquireMemory(context.Background(), 50)
+	}()
+	time.Sleep(20 * time.Millisecond)
+
+	// cancel and release right away so the canceled waiter wakes up with
+	// enough memory available
+	cancel()
+	held.Release()
+
+	select {
+	case mem := <-canceled:
+		if mem != nil {
+			t.Fatal("expected nil memory for canceled waiter")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("canceled waiter did not return")
+	}
+
+	select {
+	case mem := <-waiting:
+		if mem == nil {
+			t.Fatal("expected second waiter to acquire memory")
+		}
+		mem.Release()
+	case <-time.After(time.Second):
+		t.Fatal("second waiter was not woken up")
+	}
+
+	if avail := mm.Status().Available; avail != 100 {
+		t.Fatalf("expected 100 available memory, got %d", avail)
+	}
+}
